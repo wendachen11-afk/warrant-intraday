@@ -39,7 +39,7 @@ bidv = collections.defaultdict(list)
 broken = collections.defaultdict(lambda: [0, 0])
 open_ratio = collections.defaultdict(list)
 ivrows = []                                  # (issuer, group, askIV)
-IV_SNAPS = {"09:30", "10:00", "10:30", "11:00", "11:30", "12:00", "12:30", "13:00"}
+IV_SNAPS = {"09:35", "10:05", "10:35", "11:05", "11:35", "12:05", "12:35", "13:05"}   # 新舊頻率都有的時點
 
 for d in FULL:
     p = os.path.join(ROOT, "data", d)
@@ -114,7 +114,7 @@ for i, g in enumerate(arr[1]):
             ivrel[arr[0][i]].append((ivs[i] - np.median(others)) * 100)
 
 # 報價跟隨：快速樣本，標的中價變動時，同一輪(約10秒)內權證委買有沒有往同方向動
-follow = collections.defaultdict(lambda: [0, 0])
+follow = collections.defaultdict(lambda: [0, 0]); follow30 = collections.defaultdict(lambda: [0, 0])
 for d in FULL:
     p = os.path.join(ROOT, "data", d)
     sel = json.load(open(os.path.join(p, "selection.json"), encoding="utf-8"))
@@ -137,16 +137,17 @@ for d in FULL:
             if du == 0:
                 continue
             want = du if not w["put"] else -du
-            follow[w["issuer"]][1] += 1
+            F = follow if d < "2026-11-23" else follow30
+            F[w["issuer"]][1] += 1
             if (x1[0] - x0[0]) * want > 0:
-                follow[w["issuer"]][0] += 1
+                F[w["issuer"]][0] += 1
 
 iss_all = sorted(set(spread) | set(ivrel), key=lambda k: -len(spread.get(k, [])))
 print("完整天數", FULL)
-print(f"{'發行商':<4}{'樣本':>8}{'價差中位%':>9}{'相對同組':>8}{'委賣IV相對':>10}{'IV樣本':>7}{'委買≥100張%':>8}{'崩壞%':>7}{'開盤價差倍數':>10}{'跟隨率%':>8}{'跟隨樣本':>8}")
+print(f"{'發行商':<4}{'樣本':>8}{'價差中位%':>9}{'相對同組':>8}{'委賣IV相對':>10}{'IV樣本':>7}{'委買≥100張%':>8}{'崩壞%':>7}{'開盤價差倍數':>10}{'跟隨率%':>8}{'跟隨樣本':>8}{'跟隨30秒%':>9}")
 for k in iss_all:
     sp = spread.get(k, []); ivr = ivrel.get(k, []); bv = bidv.get(k, []); br = broken[k]; op = open_ratio.get(k, []); fo = follow.get(k, [0, 0])
     print(f"{k:<4}{len(sp):>8}{np.median(spread_raw[k]) if sp else float('nan'):>9.2f}{np.median(sp) if sp else float('nan'):>8.2f}"
           f"{np.median(ivr) if ivr else float('nan'):>10.2f}{len(ivr):>7}{np.mean(np.array(bv) >= 100) * 100 if bv else float('nan'):>8.0f}"
           f"{br[0] / br[1] * 100 if br[1] else float('nan'):>7.1f}{np.median(op) if op else float('nan'):>10.2f}"
-          f"{fo[0] / fo[1] * 100 if fo[1] else float('nan'):>8.1f}{fo[1]:>8}")
+          f"{fo[0] / fo[1] * 100 if fo[1] else float('nan'):>8.1f}{fo[1]:>8}{(lambda g: g[0]/g[1]*100 if g[1] else float('nan'))(follow30.get(k,[0,0])):>9.1f}")
