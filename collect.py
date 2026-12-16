@@ -225,6 +225,9 @@ def main():
     test = "--test" in sys.argv                  # 測試模式：不等時間、只抓幾輪
     if os.path.exists(os.path.join(OUT, "done.txt")) and not test:
         log("今天已經紀錄完了"); return
+    if not test and now() < now().replace(hour=7, minute=30, second=0, microsecond=0):
+        # GitHub 排程會拖到半夜才啟動；太早開跑會在盤中撞到 6 小時上限被砍，留給早上那次跑
+        log("太早啟動，留給早上的那次"); return
     if not test and now() >= now().replace(hour=13, minute=20):   # 已經來不及紀錄任何一輪
         if is_trading_day():                     # 有開盤卻沒紀錄到 → GitHub 排程延遲太久，標成失敗寄信
             raise SystemExit("排程太晚才啟動，今天盤中沒有紀錄到")
